@@ -1,4 +1,3 @@
-// dylib_bypass.m (v4)
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
