@@ -1,4 +1,4 @@
-// dylib_bypass.m (v3)
+// dylib_bypass.m (v4)
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
@@ -11,18 +11,15 @@ static id futureDate(void) {
 }
 static void showTopAlert(NSString *msg) {
     dispatch_async(dispatch_get_main_queue(), ^{
-        static UIWindow *g_win = nil;
-        if (!g_win) {
-            g_win = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
-            g_win.windowLevel = UIWindowLevelAlert + 100;
-            g_win.rootViewController = [[UIViewController alloc] init];
-            [g_win makeKeyAndVisible];
-        }
+        UIWindow *win = [UIApplication sharedApplication].keyWindow;
+        if (!win) { return; }
+        UIViewController *vc = win.rootViewController;
+        while (vc.presentedViewController) vc = vc.presentedViewController;
         UIAlertController *a = [UIAlertController alertControllerWithTitle:@"bypass"
                                                                    message:msg
                                                             preferredStyle:UIAlertControllerStyleAlert];
         [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-        [g_win.rootViewController presentViewController:a animated:YES completion:nil];
+        [vc presentViewController:a animated:YES completion:nil];
     });
 }
 static id my_expirationTime(id self, SEL _cmd) { return futureDate(); }
@@ -57,8 +54,6 @@ static void setup(void) {
         if (retries < 30) { retries++;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)),
                            dispatch_get_main_queue(), ^{ setup(); });
-        } else {
-            showTopAlert([NSString stringWithFormat:@"CLASS NOT FOUND gs=%p ok=%p", gs, ok]);
         }
         return;
     }
@@ -75,9 +70,13 @@ static void setup(void) {
     }
     showTopAlert([NSString stringWithFormat:@"SETUP DONE gs=%p ok=%p", gs, ok]);
 }
-__attribute__((constructor))
-static void bypass_init(void) {
+
+@interface BypassLoader : NSObject @end
+@implementation BypassLoader
++ (void)load {
+    NSLog(@"[bypass] +load");
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{ showTopAlert(@"DYlib LOADED"); });
     setup();
 }
+@end
