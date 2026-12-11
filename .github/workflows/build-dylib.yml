@@ -6,27 +6,44 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode / SDK
+        run: |
+          xcodebuild -version || true
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Build Radar.dylib (arm64)
         run: |
           set -eux
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
           xcrun -sdk iphoneos clang++ \
-            -dynamiclib -arch arm64 -O2 \
+            -dynamiclib \
+            -arch arm64 \
+            -O2 \
             -isysroot "$SDK" \
             -miphoneos-version-min=14.0 \
             -fobjc-arc \
-            -framework Foundation -framework UIKit \
+            -fmodules \
+            -framework Foundation \
+            -framework UIKit \
             Radar.mm -o Radar.dylib
+          echo "--- codesign ---"
           codesign -f -s - Radar.dylib
+          echo "--- result ---"
           ls -lh Radar.dylib
           file Radar.dylib
+          otool -L Radar.dylib | head -20
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
         with:
           name: Radar.dylib
           path: Radar.dylib
           if-no-files-found: error
+          retention-days: 30
